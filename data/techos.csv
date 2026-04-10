@@ -1,0 +1,6 @@
+tipo,area,resistencia,inclinacion_base,ancho,largo
+Residencial_Pequeño,40,120,5,5,8
+Residencial_Mediano,80,150,10,8,10
+Comercial,200,200,5,10,20
+Industrial,500,250,0,20,25
+Bodega,800,300,0,25,32

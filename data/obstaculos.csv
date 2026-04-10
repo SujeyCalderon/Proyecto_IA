@@ -1,0 +1,8 @@
+tipo,altura,pos_x,pos_y,ancho,largo
+Tinaco,1.5,2.0,3.0,1.0,1.0
+Chimenea,2.0,5.0,4.0,0.5,0.5
+Antena,3.0,7.0,1.0,0.3,0.3
+Arbol,5.0,-2.0,5.0,3.0,3.0
+Edificio_Vecino,8.0,-3.0,0.0,10.0,10.0
+Muro,1.2,4.0,8.0,0.3,4.0
+Aire_Acondicionado,1.0,6.0,6.0,0.8,0.8

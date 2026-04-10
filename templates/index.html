@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SolarOpt — Optimización de Paneles Solares</title>
+    <link rel="stylesheet" href="/static/css/style_v21.css">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&family=Inter:wght@300;400;500;600&display=swap"
+        rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
+</head>
+
+<body class="cyber-theme">
+    <div class="cyber-background-anim"></div>
+    <div class="app-container">
+        <!-- Sidebar: Configuración -->
+        <aside class="sidebar cyber-glass">
+            <div class="sidebar-header cyber-glow-border">
+                <div class="logo">
+                    <span class="sun-icon" style="font-size: 1.8rem;">☀️</span>
+                    <h1 style="color: #ffffff;">SolarOpt</h1>
+                </div>
+            </div>
+
+            <nav class="config-panels">
+                <form id="optimize-form">
+                    <!-- Sección: Techo -->
+                    <div class="form-section cyber-panel">
+                        <h3><i class="fas fa-microchip"></i> Parámetros Estructurales</h3>
+                        <div class="input-group">
+                            <label for="techo-tipo">Tipo de Techo</label>
+                            <select id="techo-tipo" class="cyber-input"></select>
+                        </div>
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label for="techo-ancho">Ancho (m)</label>
+                                <input type="number" id="techo-ancho" class="cyber-input" value="8" step="0.1">
+                            </div>
+                            <div class="input-group">
+                                <label for="techo-largo">Largo (m)</label>
+                                <input type="number" id="techo-largo" class="cyber-input" value="10" step="0.1">
+                            </div>
+                        </div>
+                        <div class="input-group">
+                            <label for="resistencia">Resistencia Estructural (kg/m²)</label>
+                            <input type="number" id="resistencia" class="cyber-input" value="150" step="1">
+                        </div>
+                    </div>
+
+                    <!-- Sección: Ubicación -->
+                    <div class="form-section cyber-panel">
+                        <h3><i class="fas fa-globe-americas"></i> Datos Geo climáticos</h3>
+                        <div class="input-group">
+                            <label for="latitud">Latitud del Sitio (°)</label>
+                            <input type="number" id="latitud" class="cyber-input" value="20.0" step="0.1">
+                        </div>
+                        <div class="input-group">
+                            <label for="escenario">Escenario Climático</label>
+                            <select id="escenario" class="cyber-input">
+                                <option value="1.0">Estándar (×1.0)</option>
+                                <option value="0.7">Reducida / Nublado (×0.7)</option>
+                                <option value="1.15">Óptima / Despejado (×1.15)</option>
+                                <option value="0.5">Severa / Lluvioso (×0.5)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-section sub-section">
+                            <h3><i class="fas fa-clock"></i> Ventana Temporal</h3>
+                            <div class="segmented-control cyber-segmented mb-3">
+                                <input type="radio" name="eval-tipo" id="eval-tipo-anual" value="anual" checked>
+                                <label for="eval-tipo-anual">Anual</label>
+
+                                <input type="radio" name="eval-tipo" id="eval-tipo-mensual" value="mensual">
+                                <label for="eval-tipo-mensual">Mensual</label>
+                            </div>
+
+                            <div id="div-mes" class="input-group" style="display: none;">
+                                <label for="eval-mes">Mes de Análisis</label>
+                                <select id="eval-mes" class="cyber-input">
+                                    <option value="1">Enero</option>
+                                    <option value="2">Febrero</option>
+                                    <option value="3">Marzo</option>
+                                    <option value="4">Abril</option>
+                                    <option value="5">Mayo</option>
+                                    <option value="6">Junio</option>
+                                    <option value="7">Julio</option>
+                                    <option value="8">Agosto</option>
+                                    <option value="9">Septiembre</option>
+                                    <option value="10">Octubre</option>
+                                    <option value="11">Noviembre</option>
+                                    <option value="12">Diciembre</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sección: Panel Solar -->
+                    <div class="form-section cyber-panel">
+                        <h3><i class="fas fa-solar-panel"></i> Hardware Fotovoltaico</h3>
+                        <div class="input-group">
+                            <label for="panel-modelo">Catálogo de Paneles</label>
+                            <select id="panel-modelo" class="cyber-input"></select>
+                        </div>
+                        <div id="panel-info" class="mini-info cyber-text-dim"></div>
+                    </div>
+
+                    <!-- Sección: Algoritmo Genético -->
+                    <div class="form-section cyber-panel">
+                        <h3><i class="fas fa-network-wired"></i> Core Genético</h3>
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label for="poblacion">Tam. Población</label>
+                                <input type="number" id="poblacion" class="cyber-input" value="60">
+                            </div>
+                            <div class="input-group">
+                                <label for="generaciones">Num. Generaciones</label>
+                                <input type="number" id="generaciones" class="cyber-input" value="50">
+                            </div>
+                        </div>
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label title="Probabilidad de Cruce">Pc (Cruce)</label>
+                                <input type="number" id="prob-cruce" class="cyber-input" value="0.85" step="0.05"
+                                    min="0" max="1">
+                            </div>
+                            <div class="input-group">
+                                <label title="Probabilidad de Mutación">Pm (Mutación)</label>
+                                <input type="number" id="prob-mutacion" class="cyber-input" value="0.15" step="0.01"
+                                    min="0" max="1">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Estilos de la Interfaz -->
+                    <div class="form-section cyber-panel">
+                        <h3><i class="fas fa-sliders-h"></i> Ponderación de Fitness</h3>
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label title="Energía Generada">W1 (Energía)</label>
+                                <input type="number" id="w1" class="cyber-input" value="0.40" step="0.05" min="0"
+                                    max="1">
+                            </div>
+                            <div class="input-group">
+                                <label title="Evitar Sombras">W2 (Sombra)</label>
+                                <input type="number" id="w2" class="cyber-input" value="0.25" step="0.05" min="0"
+                                    max="1">
+                            </div>
+                        </div>
+                        <div class="input-row">
+                            <div class="input-group">
+                                <label title="Carga Estructural">W3 (Carga)</label>
+                                <input type="number" id="w3" class="cyber-input" value="0.15" step="0.05" min="0"
+                                    max="1">
+                            </div>
+                            <div class="input-group">
+                                <label title="Aprovechamiento Áreal">W4 (Área)</label>
+                                <input type="number" id="w4" class="cyber-input" value="0.20" step="0.05" min="0"
+                                    max="1">
+                            </div>
+                        </div>
+                        <p class="mini-info cyber-text-dim text-center mt-2">Σ = ~1.0</p>
+                    </div>
+
+                    <button type="submit" id="btn-optimize" class="btn-cyber">
+                        <span class="btn-text">OPTIMIZAR</span>
+                        <div class="loader-ring hidden"></div>
+                    </button>
+
+                    <div id="status-bar" class="status-ready cyber-status">SISTEMA EN ESPERA</div>
+                </form>
+            </nav>
+        </aside>
+
+        <!-- Main Dashboard -->
+        <main class="dashboard">
+            <header class="dashboard-header">
+                <div class="header-title">
+                    <h2><i class="fas fa-satellite-dish"></i> RESULTADOS</h2>
+                </div>
+                <div class="header-actions">
+                    <button id="btn-download-pdf" class="btn-outline-cyber">
+                        <i class="fas fa-download"></i> EXP. REPORTE TÉCNICO
+                    </button>
+                </div>
+            </header>
+
+            <!-- Dashboard Grid -->
+            <div class="dashboard-grid">
+
+                <!-- ROW 1: Top Stats -->
+                <div class="stats-row mb-4">
+                    <div class="stat-card cyber-neumorphic hover-float" id="stat-energy">
+                        <div class="stat-icon"><i class="fas fa-bolt"></i></div>
+                        <div class="stat-info">
+                            <span class="stat-label">Energía Anual</span>
+                            <span class="stat-value text-cyan">-- kWh</span>
+                        </div>
+                    </div>
+                    <div class="stat-card cyber-neumorphic hover-float" id="stat-shadow">
+                        <div class="stat-icon text-orange"><i class="fas fa-cloud-moon"></i></div>
+                        <div class="stat-info">
+                            <span class="stat-label">Pérdida por Sombra</span>
+                            <span class="stat-value text-orange">-- %</span>
+                        </div>
+                    </div>
+                    <div class="stat-card cyber-neumorphic hover-float" id="stat-load">
+                        <div class="stat-icon text-yellow"><i class="fas fa-weight-hanging"></i></div>
+                        <div class="stat-info">
+                            <span class="stat-label">Carga Estructural</span>
+                            <span class="stat-value text-yellow">-- kg/m²</span>
+                        </div>
+                    </div>
+                    <div class="stat-card cyber-neumorphic hover-float" id="stat-count">
+                        <div class="stat-icon text-green"><i class="fas fa-th"></i></div>
+                        <div class="stat-info">
+                            <span class="stat-label">Total de Paneles</span>
+                            <span class="stat-value text-green">-- u</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Layout 2D y Gráfica -->
+                <div class="viz-3d-wrapper cyber-neumorphic mb-4 delay-anim">
+                    <div class="panel-header">
+                        <h3><i class="fas fa-cube"></i> Simulación Espacial 3D</h3>
+                    </div>
+                    <div class="viz-3d-inner">
+                        <div id="three-container" class="viz-layer"></div>
+                    </div>
+                </div>
+
+                <!-- ROW 3: 2D Blueprint & Chart -->
+                <div class="secondary-analytics-row mb-4 delay-anim">
+
+                    <div class="viz-2d-wrapper cyber-neumorphic">
+                        <div class="panel-header">
+                            <h3><i class="fas fa-drafting-compass"></i> Plano Técnico 2D</h3>
+                        </div>
+                        <div class="viz-2d-inner">
+                            <canvas id="canvas-2d"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="chart-wrapper cyber-neumorphic">
+                        <div class="panel-header">
+                            <h3><i class="fas fa-chart-area"></i> Evolución Fitness</h3>
+                        </div>
+                        <div class="chart-inner">
+                            <canvas id="fitness-chart"></canvas>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Evolución de Variables a Optimizar -->
+                <div class="metrics-analytics-row mb-4 delay-anim" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div class="chart-wrapper cyber-neumorphic">
+                        <div class="panel-header"><h3><i class="fas fa-bolt text-yellow"></i> Evolución Energía</h3></div>
+                        <div class="chart-inner" style="min-height: 200px;"><canvas id="energy-chart"></canvas></div>
+                    </div>
+                    <div class="chart-wrapper cyber-neumorphic">
+                        <div class="panel-header"><h3><i class="fas fa-cloud-sun text-orange"></i> Evolución Sombra</h3></div>
+                        <div class="chart-inner" style="min-height: 200px;"><canvas id="shadow-chart"></canvas></div>
+                    </div>
+                    <div class="chart-wrapper cyber-neumorphic">
+                        <div class="panel-header"><h3><i class="fas fa-weight-hanging text-cyan"></i> Evolución Carga</h3></div>
+                        <div class="chart-inner" style="min-height: 200px;"><canvas id="load-chart"></canvas></div>
+                    </div>
+                    <div class="chart-wrapper cyber-neumorphic">
+                        <div class="panel-header"><h3><i class="fas fa-vector-square text-green"></i> Evolución Área</h3></div>
+                        <div class="chart-inner" style="min-height: 200px;"><canvas id="area-chart"></canvas></div>
+                    </div>
+                </div>
+
+                <!-- Tabla de Resultados -->
+                <div class="table-wrapper cyber-neumorphic delay-anim">
+                    <div class="panel-header">
+                        <h3><i class="fas fa-database"></i> Mejores Configuraciones Encontradas</h3>
+                    </div>
+                    <div class="table-responsive">
+                        <table id="top-results-table" class="cyber-table">
+                            <thead>
+                                <tr>
+                                    <th>Pos.</th>
+                                    <th>Módulo</th>
+                                    <th>Incl. (θ)</th>
+                                    <th>Orient. (φ)</th>
+                                    <th>Dist. (d)</th>
+                                    <th>Distribución</th>
+                                    <th>Sombra (%)</th>
+                                    <th>Energía (kWh)</th>
+                                    <th>Carga (kg/m²)</th>
+                                    <th>Fitness</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+    <div class="cyber-lines"></div>
+
+    <script src="/static/js/main_v21.js"></script>
+</body>
+
+</html>
