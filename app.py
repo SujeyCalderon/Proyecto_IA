@@ -5,7 +5,7 @@ from genetic_algorithm import AlgoritmoGenetico
 
 app = Flask(__name__)
 
-# Previene advertencias de caché en el navegador
+# Evita caché del navegador
 @app.after_request
 def add_header(response):
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
@@ -16,7 +16,7 @@ def add_header(response):
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, 'data')
 
-# Carga inicial de datos
+# Carga de archivos CSV
 def cargar_datos_csv():
     df_irradiancia = pd.read_csv(os.path.join(DATA_DIR, 'irradiancia.csv'))
     df_paneles = pd.read_csv(os.path.join(DATA_DIR, 'paneles.csv'))
@@ -43,7 +43,7 @@ def index():
 
 @app.route('/api/config', methods=['GET'])
 def get_config():
-    """Retorna los catálogos de paneles, techos y obstáculos."""
+    """Catálogos de paneles, techos y obstáculos."""
     return jsonify({
         'paneles': DATOS['paneles'].to_dict(orient='records'),
         'techos': DATOS['techos'].to_dict(orient='records'),
@@ -52,7 +52,7 @@ def get_config():
 
 @app.route('/api/optimize', methods=['POST'])
 def optimize():
-    """Ejecuta el Algoritmo Genético con los parámetros del usuario."""
+    """Ejecuta el Algoritmo Genético."""
     params = request.json
     print(f"Recibida petición de optimización: {params}")
     
@@ -94,6 +94,7 @@ def optimize():
         
         mejores = ag.ejecutar()
         
+        # Formatear resultados para el frontend
         resultados = []
         for ind in mejores:
             panel = DATOS['paneles'].iloc[ind.indice_panel]
@@ -122,7 +123,20 @@ def optimize():
             'historial_energia': [float(f) for f in ag.historial_energia],
             'historial_sombra': [float(f) for f in ag.historial_sombra],
             'historial_carga': [float(f) for f in ag.historial_carga],
-            'historial_area': [float(f) for f in ag.historial_area]
+            'historial_area': [float(f) for f in ag.historial_area],
+            # Historial para animación y tablas
+            'historial_mejores': [{
+                'fitness': float(ind.fitness),
+                'theta': float(ind.theta),
+                'phi': float(ind.phi),
+                'd_filas': float(ind.d_filas),
+                'n_filas': int(ind.n_filas),
+                'n_columnas': int(ind.n_columnas),
+                'energia': float(ind.energia),
+                'sombra': float(ind.sombra),
+                'carga': float(ind.carga),
+                'uso_area': float(ind.uso_area)
+            } for ind in ag.historial_mejores]
         })
         
     except Exception as e:

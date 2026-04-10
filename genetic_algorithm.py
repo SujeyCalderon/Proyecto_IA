@@ -10,7 +10,7 @@ from solar_calculations import (
 
 
 class Individuo:
-    """Representa una configuración de paneles solares."""
+    """Configuración de paneles solares."""
 
     def __init__(self, theta, phi, d_filas, n_filas, n_columnas, indice_panel):
         self.theta = theta
@@ -30,7 +30,7 @@ class Individuo:
                 self.n_filas, self.n_columnas, self.indice_panel]
 
     def clonar(self):
-        """Crea una copia profunda del individuo."""
+        """Copia profunda del individuo."""
         nuevo = Individuo(self.theta, self.phi, self.d_filas,
                           self.n_filas, self.n_columnas, self.indice_panel)
         nuevo.fitness = self.fitness
@@ -41,7 +41,7 @@ class Individuo:
         return nuevo
 
     def distancia(self, otro):
-        """Calcula distancia normalizada entre dos individuos."""
+        """Distancia normalizada entre individuos."""
         d = 0.0
         d += ((self.theta - otro.theta) / 60.0) ** 2
         d += ((self.phi - otro.phi) / 180.0) ** 2
@@ -57,7 +57,6 @@ class Individuo:
 
 
 class AlgoritmoGenetico:
-    """Algoritmo Genético con preservación de diversidad."""
 
     def __init__(self, datos_irradiancia, catalogo_paneles, obstaculos,
                  area_techo, resistencia_techo, techo_ancho, techo_largo,
@@ -88,6 +87,7 @@ class AlgoritmoGenetico:
         self.historial_promedio = []
         self.mejor_historico = None
         self.archivo_mejores = []
+        self.historial_mejores = []
 
         # Valores para normalización dinámica
         self.e_max = 1.0
@@ -98,7 +98,7 @@ class AlgoritmoGenetico:
         self._calcular_limites()
 
     def _calcular_limites(self):
-        """Calcula los límites para n_filas y n_columnas basados en el techo."""
+        """Límites de filas y columnas según el techo."""
         panel_min_ancho = self.catalogo_paneles['ancho'].min()
         panel_min_alto = self.catalogo_paneles['alto'].min()
         self.max_filas = max(1, int(self.techo_largo / (panel_min_alto * 0.5)))
@@ -107,7 +107,7 @@ class AlgoritmoGenetico:
         self.max_columnas = min(self.max_columnas, 20)
 
     def crear_individuo_aleatorio(self):
-        """Genera un individuo aleatorio dentro de los límites."""
+        """Genera individuo aleatorio dentro de límites."""
         theta = random.uniform(0, 60)
         phi = random.uniform(90, 270)
         d_filas = random.uniform(0.3, 3.0)
@@ -117,7 +117,7 @@ class AlgoritmoGenetico:
         return Individuo(theta, phi, d_filas, n_filas, n_columnas, indice_panel)
 
     def inicializar_poblacion(self):
-        """Crea la población inicial con semillas inteligentes + aleatorios."""
+        """Población inicial con semillas e individuos aleatorios."""
         self.poblacion = []
 
         # Semillas inteligentes: ángulo ≈ latitud, orientación sur
@@ -136,7 +136,7 @@ class AlgoritmoGenetico:
             self.poblacion.append(self.crear_individuo_aleatorio())
 
     def evaluar_individuo(self, ind):
-        """Evalúa el fitness de un individuo."""
+        """Evalúa aptitud y métricas físicas."""
         panel = self.catalogo_paneles.iloc[ind.indice_panel]
         n_paneles = ind.n_filas * ind.n_columnas
         area_panel = panel['area']
@@ -182,26 +182,23 @@ class AlgoritmoGenetico:
         ind.carga = c_estruc
         ind.uso_area = a_uso
 
-        # Ajustar métricas entre 0 y 1 para combinarlas con sus pesos
-        e_norm = min(1.0, e_real / max(self.e_max, 1.0))
-        s_norm = min(1.0, p_sombra / max(self.s_max, 0.1))
-        c_norm = min(1.0, c_estruc / max(self.c_max, 0.1))
-        a_norm = min(1.0, a_uso / max(self.a_max, 0.1))
+        # Valores normalizados
+        e_norm = e_real / self.e_max if self.e_max > 0 else 0
+        s_norm = p_sombra / self.s_max if self.s_max > 0 else 0
+        c_norm = c_estruc / self.c_max if self.c_max > 0 else 0
+        a_norm = a_uso / self.a_max if self.a_max > 0 else 0
 
-        # Cálculo de Fitness Base
-        # Calcular aptitud sumando métricas según su importancia
-        fitness_base = (self.w1 * e_norm +
-                        self.w2 * (1.0 - s_norm) +
-                        self.w3 * (1.0 - c_norm) +
-                        self.w4 * a_norm)
+        # Aptitud por producto (Requisito Profesor)
+        fitness_base = (e_norm * a_norm * 
+                        (1.0 / (1.0 + s_norm)) * 
+                        (1.0 / (1.0 + c_norm)))
 
-        # Penalizar fuertemente si el diseño excede la resistencia del techo
-        factor_penalizacion = 1.0
+        # Restricción dura de carga (Fitness 0)
         if c_estruc > self.resistencia_techo:
-            sobrecarga = (c_estruc / self.resistencia_techo) - 1.0
-            factor_penalizacion = max(0.0, 1.0 - (sobrecarga * 5.0))
+            ind.fitness = 0.0
+            return
 
-        ind.fitness = max(0.0, fitness_base * factor_penalizacion)
+        ind.fitness = max(0.0, fitness_base)
 
     def evaluar_poblacion(self):
         """Evalúa todos los individuos y actualiza normales dinámicas."""
@@ -220,7 +217,7 @@ class AlgoritmoGenetico:
                 self.evaluar_individuo(ind)
 
     def seleccion_torneo(self, k=3):
-        """Selección por torneo de tamaño k."""
+        """Selección por torneo."""
         participantes = random.sample(self.poblacion, min(k, len(self.poblacion)))
         return max(participantes, key=lambda x: x.fitness)
 
@@ -255,10 +252,7 @@ class AlgoritmoGenetico:
         return hijo1, hijo2
 
     def mutacion(self, ind, fuerza=1.0):
-        """
-        Mutación multi-gen: cada gen tiene probabilidad independiente de mutar.
-        fuerza: multiplicador para la magnitud de mutación.
-        """
+        """Mutación independiente por cada gen."""
         mutado = False
 
         # Cada gen tiene probabilidad independiente
@@ -307,7 +301,7 @@ class AlgoritmoGenetico:
         return self._reparar_individuo(ind)
 
     def _reparar_individuo(self, ind):
-        """Repara un individuo para que esté dentro de los límites."""
+        """Valida que los genes estén en rangos correctos."""
         ind.theta = max(0, min(60, ind.theta))
         ind.phi = max(90, min(270, ind.phi))
         ind.d_filas = max(0.3, min(3.0, ind.d_filas))
@@ -330,7 +324,7 @@ class AlgoritmoGenetico:
         return total / max(1, n)
 
     def _archivar_individuo(self, ind):
-        """Agrega un individuo al archivo si es suficientemente distinto."""
+        """Guarda individuos sobresalientes y distintos."""
         dist_min = 0.3
         for archivado in self.archivo_mejores:
             if ind.distancia(archivado) < dist_min:
@@ -345,7 +339,7 @@ class AlgoritmoGenetico:
             self.archivo_mejores = self.archivo_mejores[:20]
 
     def ejecutar(self, callback_progreso=None):
-        """Ejecuta el algoritmo genético completo."""
+        """Ejecución del ciclo evolutivo."""
         self.inicializar_poblacion()
         self.evaluar_poblacion()
         self.historial_fitness = []
@@ -357,6 +351,7 @@ class AlgoritmoGenetico:
         self.historial_area = []
         self.mejor_historico = None
         self.archivo_mejores = []
+        self.historial_mejores = []
 
         n_elite = max(2, int(self.tam_poblacion * 0.08))
         n_inmigrantes = max(1, int(self.tam_poblacion * 0.05))
@@ -375,6 +370,9 @@ class AlgoritmoGenetico:
             mejor_gen = max(self.poblacion, key=lambda x: x.fitness)
             if self.mejor_historico is None or mejor_gen.fitness > self.mejor_historico.fitness:
                 self.mejor_historico = mejor_gen.clonar()
+            
+            # Guardar el mejor de la generación para el reporte/animación
+            self.historial_mejores.append(mejor_gen.clonar())
 
             self.historial_energia.append(float(mejor_gen.energia))
             self.historial_sombra.append(float(mejor_gen.sombra))
@@ -455,7 +453,7 @@ class AlgoritmoGenetico:
         return self.obtener_mejores(3)
 
     def obtener_mejores(self, n=3):
-        """Retorna los n mejores individuos DISTINTOS usando el archivo."""
+        """Retorna mejores individuos distintos."""
         # Combinar población actual + archivo
         candidatos = []
         for ind in self.poblacion:

@@ -2,7 +2,7 @@ import numpy as np
 
 
 def declinacion_solar(dia):
-    """δ = 23.45 * sin(360/365 * (284 + d)) en grados."""
+    """Cálculo de la declinación solar según el día del año."""
     gamma_rad = np.radians((360.0 / 365.0) * (284.0 + dia))
     return 23.45 * np.sin(gamma_rad)
 
@@ -27,9 +27,7 @@ def _cos_incidencia_vectorizado(theta, phi, lat, deltas, omegas):
 
 def energia_anual(datos_irradiancia, area_paneles, eficiencia, 
                   theta, phi, latitud, periodo=None):
-    """
-    Integración horaria sumando solo cuando el sol está sobre el horizonte.
-    """
+    """Integración horaria de captación solar."""
     if periodo:
         inicio, fin = periodo
         datos = [d for d in datos_irradiancia if inicio <= d[0] <= fin]
@@ -46,7 +44,7 @@ def energia_anual(datos_irradiancia, area_paneles, eficiencia,
     lat_r = np.radians(latitud)
     delta_r = np.radians(deltas)
 
-    # 13 puntos de 6am a 6pm (paso 15°)
+    # 13 puntos horarios de 6am a 6pm
     omegas = np.linspace(-90, 90, 13) 
     
     capta_panel_total = np.zeros(len(dias))
@@ -55,14 +53,14 @@ def energia_anual(datos_irradiancia, area_paneles, eficiencia,
     for omega in omegas:
         omega_r = np.radians(omega)
         
-        # 1. Cos Cenital (Suelo)
+        # Coseno cenital (suelo)
         cos_zen = (np.sin(delta_r) * np.sin(lat_r) + 
                    np.cos(delta_r) * np.cos(lat_r) * np.cos(omega_r))
         
-        # 2. Filtrar: Solo si el sol está sobre el horizonte (Daylight)
+        # Solo si hay luz diurna
         es_dia = cos_zen > 0.01 
         
-        # 3. Cos Incidencia (Panel)
+        # Coseno incidencia (panel)
         cos_inc = _cos_incidencia_vectorizado(theta, phi, latitud, deltas, omega)
         cos_inc_lim = np.maximum(0, cos_inc)
         
@@ -81,7 +79,7 @@ def energia_anual(datos_irradiancia, area_paneles, eficiencia,
 
 def calcular_factor_sombra(theta, phi, d_filas, n_filas, n_cols, panel_alto, 
                            obstaculos, latitud, techo_ancho, techo_largo):
-    """Cálculo simplificado de pérdidas por sombras."""
+    """Factor de pérdidas por sombras (filas y obstáculos)."""
     alpha_ref = max(10, 90 - abs(latitud) - 20)
     
     h_panel = panel_alto * np.sin(np.radians(theta))

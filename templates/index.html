@@ -185,6 +185,9 @@
                     <h2><i class="fas fa-satellite-dish"></i> RESULTADOS</h2>
                 </div>
                 <div class="header-actions">
+                    <button id="btn-play-anim" class="btn-outline-cyber me-2">
+                        <i class="fas fa-play"></i> REPRODUCIR VIDEO RESUMEN
+                    </button>
                     <button id="btn-download-pdf" class="btn-outline-cyber">
                         <i class="fas fa-download"></i> EXP. REPORTE TÉCNICO
                     </button>
@@ -279,10 +282,10 @@
                     </div>
                 </div>
 
-                <!-- Tabla de Resultados -->
+                <!-- Tabla de Resultados Finales -->
                 <div class="table-wrapper cyber-neumorphic delay-anim">
                     <div class="panel-header">
-                        <h3><i class="fas fa-database"></i> Mejores Configuraciones Encontradas</h3>
+                        <h3><i class="fas fa-database"></i> Soluciones Óptimas Encontradas</h3>
                     </div>
                     <div class="table-responsive">
                         <table id="top-results-table" class="cyber-table">
@@ -290,14 +293,38 @@
                                 <tr>
                                     <th>Pos.</th>
                                     <th>Módulo</th>
-                                    <th>Incl. (θ)</th>
-                                    <th>Orient. (φ)</th>
-                                    <th>Dist. (d)</th>
-                                    <th>Distribución</th>
+                                    <th>θ (Inc)</th>
+                                    <th>φ (Ori)</th>
+                                    <th>d (Dist)</th>
+                                    <th>Paneles</th>
                                     <th>Sombra (%)</th>
                                     <th>Energía (kWh)</th>
                                     <th>Carga (kg/m²)</th>
-                                    <th>Fitness</th>
+                                    <th>Aptitud</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Tabla de Historial por Generación-->
+                <div class="table-wrapper cyber-neumorphic delay-anim mt-4">
+                    <div class="panel-header">
+                        <h3><i class="fas fa-history"></i> Historial de Evolución: Mejor por Generación</h3>
+                    </div>
+                    <div class="table-responsive" style="max-height: 300px;">
+                        <table id="history-table" class="cyber-table">
+                            <thead>
+                                <tr>
+                                    <th>Gen.</th>
+                                    <th>Aptitud (Fitness)</th>
+                                    <th>θ (Inc)</th>
+                                    <th>φ (Ori)</th>
+                                    <th>d (Dist)</th>
+                                    <th>Paneles</th>
+                                    <th>Energía (kWh)</th>
                                 </tr>
                             </thead>
                             <tbody>

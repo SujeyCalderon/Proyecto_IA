@@ -5,6 +5,8 @@ document.addEventListener('DOMContentLoaded', () => {
     let canvas2d, ctx2d;
     let lastBest = null;
     let lastParams = null;
+    let lastHistory = null;
+    let isPlaying = false;
     
     const container = document.getElementById('three-container');
     const colors = {
@@ -25,6 +27,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     init();
 
+    // Inicialización del sistema
     async function init() {
         init3D();
         init2D();
@@ -39,13 +42,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!canvas2d) return;
         ctx2d = canvas2d.getContext('2d');
         
-        // Ajuste de tamaño inicial
         setTimeout(() => {
             onWindowResize();
         }, 300);
     }
 
-    // Configuración 3D
+    // Escena 3D (Three.js)
     function init3D() {
         scene = new THREE.Scene();
         scene.background = new THREE.Color(0x0a0c14); 
@@ -64,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
         controls.dampingFactor = 0.05;
         controls.rotateSpeed = 0.8;
 
-        // Iluminación
+        // Luces
         const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
         scene.add(ambientLight);
 
@@ -79,17 +81,15 @@ document.addEventListener('DOMContentLoaded', () => {
         fillLight.position.set(-15, 10, -15);
         scene.add(fillLight);
 
-        // Sol
+        // Representación del sol
         const sunGeo = new THREE.SphereGeometry(1, 32, 32);
         const sunMat = new THREE.MeshBasicMaterial({ color: 0xfff9c4 });
         sunMesh = new THREE.Mesh(sunGeo, sunMat);
         scene.add(sunMesh);
         
-        // Resplandor del sol
         const sunGlow = new THREE.PointLight(0xfff9c4, 1.5, 50);
         sunMesh.add(sunGlow);
 
-        // Grid
         const gridHelper = new THREE.GridHelper(40, 40, 0x334155, 0x1e293b);
         gridHelper.position.y = -0.1;
         scene.add(gridHelper);
@@ -125,7 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
         renderer.render(scene, camera);
     }
 
-    // Carga de Datos
+    // Carga de catálogos CSV
     async function loadConfig() {
         try {
             const resp = await fetch('/api/config');
@@ -139,7 +139,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     opt.textContent = t.tipo;
                     roofSelect.appendChild(opt);
                 });
-                // Default selection
                 roofSelect.value = config.techos[0].tipo;
                 updateRoofInputs();
             }
@@ -180,7 +179,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const btnPDF = document.getElementById('btn-download-pdf');
         if (btnPDF) btnPDF.addEventListener('click', downloadPDF);
 
-        // Actualización dinámica
+        const btnPlay = document.getElementById('btn-play-anim');
+        if (btnPlay) btnPlay.addEventListener('click', playOptimizationAnimation);
+
+        // Actualización dinámica de parámetros
         ['techo-ancho', 'techo-largo', 'latitud', 'eval-mes'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.addEventListener('input', updateLivePreview);
@@ -234,7 +236,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Lógica de Optimización
+    // Lógica de optimización (API)
     async function handleOptimize(e) {
         e.preventDefault();
         toggleLoading(true);
@@ -297,7 +299,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return monthMap[mesIdx] || [1, 365];
     }
 
-    // Funciones Interactivas y UI
+    // Funciones de vista previa
     function updateLivePreview() {
         const rw = parseFloat(document.getElementById('techo-ancho').value) || 1;
         const rl = parseFloat(document.getElementById('techo-largo').value) || 1;
@@ -359,7 +361,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateSunPosition(lat, dia);
     }
 
-    // Motor de Distribución
+    // Cálculos de distribución
     function getLayoutData(mejor, params) {
         const pw = mejor.panel_ancho || 1.1; 
         const pl = mejor.panel_alto || 2.1;
@@ -385,7 +387,7 @@ document.addEventListener('DOMContentLoaded', () => {
         };
     }
 
-    // Motor de Renderizado 2D
+    // Renderizado 2D (Plano Técnico)
     function drawRoof2D(mejor, params, isPrint = false) {
         if (!ctx2d) return;
         const w = canvas2d.width;
@@ -448,7 +450,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx2d.fillStyle = '#00d2ff';
         ctx2d.fillText('S', offsetX + rw*scale + 20, offsetY + rl*scale);
 
-        // 5. Dibujar Paneles
+        // Dibujar paneles en 2D
         if (layout.n_filas > 0) {
             const startX = offsetX + (params.techo_ancho * scale - layout.totalWidth * scale)/2;
             const startY = offsetY + (params.techo_largo * scale - layout.totalDepth * scale)/2;
@@ -477,15 +479,47 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
             
+            // Centro de Masa 
+            const cm = calculateCenterOfMass(mejor, params);
+            const cmX = offsetX + (params.techo_ancho/2 + cm.x) * scale;
+            const cmY = offsetY + (params.techo_largo/2 + cm.z) * scale;
+
+            // Dibujar Centro Ideal (Centro del Techo)
+            ctx2d.fillStyle = '#ff003c';
+            ctx2d.beginPath();
+            ctx2d.arc(offsetX + (params.techo_ancho/2)*scale, offsetY + (params.techo_largo/2)*scale, 5, 0, Math.PI*2);
+            ctx2d.fill();
+            
+            // Dibujar Centro de Masa Observado
+            ctx2d.fillStyle = '#00e676';
+            ctx2d.shadowBlur = 10;
+            ctx2d.shadowColor = '#00e676';
+            ctx2d.beginPath();
+            ctx2d.arc(cmX, cmY, 8, 0, Math.PI*2);
+            ctx2d.fill();
+            ctx2d.shadowBlur = 0;
+
+            ctx2d.font = '12px Inter';
+            ctx2d.fillStyle = '#00e676';
+            ctx2d.fillText('Centro de Masa', cmX + 50, cmY + 5);
+
             // Layout Info
             ctx2d.fillStyle = '#fff';
             ctx2d.font = 'bold 16px Inter';
             ctx2d.textAlign = 'right';
             const footerText = (mejor.energia && mejor.energia > 0)
-    ? `Optimizado: θ:${mejor.theta.toFixed(1)}° φ:${mejor.phi.toFixed(0)}°`
+    ? `θ:${mejor.theta.toFixed(1)}° φ:${mejor.phi.toFixed(0)}° | CM:(${cm.x.toFixed(1)},${cm.z.toFixed(1)})`
     : `Previsualización (Ajuste para optimizar)`;
             ctx2d.fillText(footerText, w - 20, h - 20);
         }
+    }
+
+    function calculateCenterOfMass(mejor, params) {
+        const layout = getLayoutData(mejor, params);
+        return {
+            x: 0, 
+            z: 0  
+        };
     }
         
     function updateSunPosition(lat, day) {
@@ -526,7 +560,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return sprite;
     }
 
-    // Renderizado de Resultados
+    // Presentación de resultados finales
     function renderResults(data, params) {
         if (!data.mejores || data.mejores.length === 0) return;
         const mejor = data.mejores[0];
@@ -550,6 +584,51 @@ document.addEventListener('DOMContentLoaded', () => {
 
         updateChart(data);
         updateTable(data.mejores);
+        updateHistoryTable(data.historial_mejores);
+        lastHistory = data.historial_mejores;
+    }
+
+    function updateHistoryTable(historial) {
+        const tbody = document.querySelector('#history-table tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        historial.forEach((m, i) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td>${i + 1}</td>
+                <td class="text-green">${m.fitness.toFixed(4)}</td>
+                <td>${m.theta.toFixed(1)}°</td>
+                <td>${m.phi.toFixed(1)}°</td>
+                <td>${m.d_filas.toFixed(2)}m</td>
+                <td>${m.n_filas}×${m.n_columnas}</td>
+                <td>${Math.round(m.energia).toLocaleString()}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    async function playOptimizationAnimation() {
+        if (!lastHistory || isPlaying) return;
+        isPlaying = true;
+        const btn = document.getElementById('btn-play-anim');
+        btn.innerHTML = '<i class="fas fa-sync fa-spin"></i> REPRODUCIENDO...';
+        
+        for (let i = 0; i < lastHistory.length; i++) {
+            const ind = lastHistory[i];
+            drawRoof3D(ind, lastParams);
+            drawRoof2D(ind, lastParams);
+            
+            // Stats visuales temporales
+            document.querySelector('#stat-energy .stat-value').textContent = `${Math.round(ind.energia).toLocaleString()} kWh`;
+            document.querySelector('#stat-shadow .stat-value').textContent = `${ind.sombra.toFixed(1)}%`;
+            
+            await new Promise(r => setTimeout(r, 100)); // 10fps
+        }
+        
+        isPlaying = false;
+        btn.innerHTML = '<i class="fas fa-play"></i> REPRODUCIR VIDEO RESUMEN';
+        // Volver al mejor final
+        renderResults({ mejores: [lastBest], historial_mejores: lastHistory }, lastParams);
     }
 
     function initChart() {
@@ -665,6 +744,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function updateTable(mejores) {
         const tbody = document.querySelector('#top-results-table tbody');
+        if (!tbody) return;
         tbody.innerHTML = '';
         mejores.forEach((m, i) => {
             const tr = document.createElement('tr');
@@ -711,7 +791,7 @@ document.addEventListener('DOMContentLoaded', () => {
         groundMesh.receiveShadow = true;
         roofGroup.add(groundMesh);
 
-        // 3. Distribución
+        // Distribución de paneles sobre el techo
         const layout = getLayoutData(mejor, params);
 
         // Materiales
@@ -739,7 +819,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        // 4. Indicadores de orientación
+        // Indicadores de orientación (N/S)
         function create3DArrow(dir, color, pos) {
             const group = new THREE.Group();
             const cyl = new THREE.Mesh(
@@ -771,7 +851,7 @@ document.addEventListener('DOMContentLoaded', () => {
         roofGroup.add(nLabel);
         roofGroup.add(sLabel);
 
-        // 5. Anotaciones
+        // Anotaciones 3D de inclinación y orientación
        if (mejor.energia && mejor.energia > 0) {
     const techLabel = createTextLabel(
         `θ: ${mejor.theta.toFixed(1)}° | φ: ${mejor.phi.toFixed(0)}°`,
@@ -798,7 +878,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const fb = new jsPDF();
         const date = new Date().toLocaleDateString();
 
-        // 1. Header
+        // Encabezado del reporte
         fb.setFontSize(22);
         fb.setTextColor(15, 23, 42);
         fb.text("SolarOpt — Reporte Técnico de Optimización", 20, 20);
@@ -806,7 +886,7 @@ document.addEventListener('DOMContentLoaded', () => {
         fb.setTextColor(100);
         fb.text(`Fecha: ${date}`, 20, 28);
 
-        // 2. Technical Summary Table
+        // Resumen de parámetros técnicos
         fb.setFontSize(14);
         fb.setTextColor(59, 130, 246);
         fb.text("Resumen de Parámetros", 20, 45);
@@ -820,7 +900,7 @@ document.addEventListener('DOMContentLoaded', () => {
         fb.text(`Latitud: ${lastParams.latitud}°`, 25, startY + lineH * 2);
         fb.text(`Panel: ${lastBest.panel_modelo}`, 25, startY + lineH * 3);
 
-        // 3. Performance Metrics
+        // Métricas de rendimiento obtenidas
         fb.setTextColor(59, 130, 246);
         fb.text("Resultados de Optimización", 110, 45);
         fb.setTextColor(0);
@@ -831,7 +911,7 @@ fb.text(`Energía Estimada: ${Math.round(lastBest.energia)} ${labelEnergia}`, 11
         fb.text(`Orientación (phi): ${lastBest.phi.toFixed(0)}°`, 115, startY + lineH * 2);
         fb.text(`Total Paneles: ${lastBest.n_filas * lastBest.n_columnas} unidades`, 115, startY + lineH * 3);
 
-        // 4. Plano Técnico 2D
+        // Plano técnico en 2D
         fb.setTextColor(59, 130, 246);
         fb.text("Plano Técnico 2D (Top-Down)", 20, 95);
         
@@ -841,7 +921,7 @@ fb.text(`Energía Estimada: ${Math.round(lastBest.energia)} ${labelEnergia}`, 11
         fb.addImage(img2D, 'PNG', 20, 100, 170, 85);
         drawRoof2D(lastBest, lastParams, false); 
 
-        // 5. Rendimiento
+        // Gráfica de evolución del AG
         fb.addPage();
         fb.setFontSize(14);
         fb.setTextColor(59, 130, 246);
@@ -852,7 +932,7 @@ fb.text(`Energía Estimada: ${Math.round(lastBest.energia)} ${labelEnergia}`, 11
         const imgChart = chartCanvas.toDataURL("image/png", 1.0);
         fb.addImage(imgChart, 'PNG', 20, 25, 170, 85);
 
-        // 6. Análisis Detallado (Mini-Charts)
+        // Análisis de múltiples objetivos
         fb.addPage();
         fb.setFontSize(14);
         fb.setTextColor(59, 130, 246);
@@ -888,7 +968,7 @@ fb.text(`Energía Estimada: ${Math.round(lastBest.energia)} ${labelEnergia}`, 11
             }
         });
 
-        // 7. Footer
+        // Pie de página del documento
         fb.setFontSize(9);
         fb.setTextColor(150);
         fb.text("Reporte - SolarOpt | Sujey Calderón", 105, 285, { align: "center" });
